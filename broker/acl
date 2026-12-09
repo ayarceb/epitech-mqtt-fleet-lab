@@ -1,0 +1,16 @@
+# Only the matching authenticated node can publish its own telemetry/status.
+user p01
+topic write campus/g01/p01/telemetry
+topic write campus/g01/p01/status
+
+user v01
+topic write campus/g01/v01/telemetry
+topic write campus/g01/v01/status
+
+# Collector may read telemetry from any single node; cannot publish.
+user collector
+topic read campus/g01/+/telemetry
+
+# Observer may read both telemetry and status; cannot publish.
+user observer
+topic read campus/g01/#

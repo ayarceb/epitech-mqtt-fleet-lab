@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "node_id": "p01",
+  "boot_id": "fixture-p01-001",
+  "seq": 1,
+  "measured_at": "2026-12-02T09:00:00Z",
+  "variable": "temperature",
+  "value": 23.4,
+  "unit": "degC",
+  "quality": "synthetic",
+  "source": "synthetic"
+}

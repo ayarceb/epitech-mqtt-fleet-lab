@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EPITECH · MQTT · Student Tutorial</title><style>
+:root { color-scheme: light; --ink:#1b222a; --muted:#50616e; --rule:#d8e0e6; --accent:#17384b; --paper:#ffffff; --soft:#f4f7f8; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { font-family: "Segoe UI", Arial, -apple-system, BlinkMacSystemFont, sans-serif; background:var(--paper); color:var(--ink); margin:0; line-height:1.55; font-size:15px; }
+main { max-width:860px; padding: 45px 54px 70px; margin:0 auto; }
+h1,h2,h3 { letter-spacing:-.02em; line-height:1.2; }
+h1 { font-size: 30px; margin-top: 0; color:var(--accent); border-bottom:3px solid var(--accent); padding-bottom: 15px; }
+h2 { font-size:22px; color:var(--accent); margin:36px 0 15px; border-bottom:1px solid var(--rule); padding-bottom:7px; }
+h3 { font-size:18px; margin:24px 0 10px; }
+p,ul,ol { margin: 11px 0; }
+a { color:#15567c; }
+blockquote { padding: 14px 18px; margin: 18px 0; background:#edf2f5; border-left:4px solid var(--accent); }
+blockquote p { margin:0; }
+pre { overflow-x:auto; background:#f3f6f7; border:1px solid var(--rule); border-radius:5px; padding:14px; font-size:12px; line-height:1.35; }
+code { font-family: Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace; background:#f3f6f7; padding:2px 4px; font-size:.91em; }
+pre code { background:none; padding:0; font-size:inherit; }
+table { border-collapse:collapse; width:100%; margin:14px 0 22px; font-size:13px; }
+th { background:#e9eef1; color:#1e3442; text-align:left; font-weight:700; }
+th,td { border-bottom:1px solid var(--rule); padding:9px 10px; vertical-align:top; }
+tr:nth-child(even) td { background:#fafcfc; }
+hr { border:0; border-top:1px solid var(--rule); margin:35px 0; }
+li { padding-left:2px; margin-top:6px; }
+.page-tag { text-transform: uppercase; letter-spacing:.12em; font-size:11px; font-weight:700; padding-bottom:5px; color:#596b76; }
+@media (max-width:650px) {main {padding:24px 18px;} table {display:block; overflow-x:auto;} h1{font-size:27px;} }
+@media print {body{font-size:10.3pt;} main{max-width:none;padding:0;} pre{white-space:pre-wrap;overflow-wrap:anywhere;page-break-inside:avoid;font-size:8pt;} table{font-size:8.5pt;page-break-inside:avoid;} h2{break-after:avoid;} h1{font-size:21pt;} h2{font-size:15pt;} a{color:inherit;text-decoration:underline;} @page{size:A4;margin:16mm 18mm;} }
+</style></head><body><main><div class="page-tag">EPITECH  ·  STUDENT HANDOUT</div><h1>MQTT before connecting the ESP32</h1>
+<h2>EPITECH · Fleet IoT Deployment · Student pre-lab + hands-on worksheet</h2>
+<p><strong>Learning objective:</strong> by the end of this exercise you should be able to explain and demonstrate why a publisher sends data to a <strong>broker</strong>, how a subscriber selects messages using a <strong>topic filter</strong>, what <strong>QoS 1</strong> and <strong>retained messages</strong> mean, and why <strong>authorization</strong> is independent of the JSON body.</p>
+<p><strong>Format:</strong> 15–20 min reading + 25–35 min hands-on (individual or pairs). <strong>Materials:</strong> one laptop, two terminal tabs and Docker. No ESP32, external MQTT server or cloud account is necessary. Python 3.10+ is needed only for the automated verifier and the optional virtual-stream extension.</p>
+<blockquote>
+<p><strong>Critical distinction.</strong> The node <code>p01</code> represents the <em>role</em> of a physical ESP32 publisher; it is not connected to a physical ESP32 in this exercise. <code>p01</code> and <code>v01</code> both transmit <strong>synthetic, prerecorded</strong> sample readings. An MQTT <code>node_id</code> is an addressing/identity field, not evidence that a sensor made the measurement.</p>
+</blockquote>
+<hr />
+<h2>1. Understand the system before using it</h2>
+<h3>The four roles</h3>
+<pre><code class="language-text"> [p01: simulated ESP32 publisher] --- PUBLISH: campus/g01/p01/telemetry ---\
+                                                                         \
+                                                                          &gt; [ MOSQUITTO BROKER ]
+                                                                         /            |          \
+ [v01: virtual-node publisher] ------ PUBLISH: campus/g01/v01/telemetry -/             |           \
+                                                                                       |            \
+                                                +/telemetry subscription               |     # subscription
+                                                                                       v              v
+                                                                                 [COLLECTOR]      [OBSERVER]
+                                                                                 telemetry       telemetry + status
+</code></pre>
+<p>A <strong>publisher</strong> (producer) sends a message to a named <em>topic</em>. A <strong>broker</strong> receives it, checks authentication/permissions and routes the message to eligible subscribers. A <strong>subscriber</strong> (consumer) declares one or more <em>topic filters</em>. The producer does not have to know where a consumer is running. MQTT uses a publish/subscribe model over a network connection; it is not an HTTP REST request to a web page.</p>
+<h3>MQTT vocabulary</h3>
+<table>
+<thead>
+<tr>
+  <th>Term</th>
+  <th>Operational meaning here</th>
+  <th>What you will test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><strong>Broker</strong></td>
+  <td>Mosquitto MQTT service between clients</td>
+  <td>Both nodes send to the same broker</td>
+</tr>
+<tr>
+  <td><strong>Publisher</strong></td>
+  <td>Authenticated client sending a message</td>
+  <td><code>p01</code> or <code>v01</code> sends telemetry</td>
+</tr>
+<tr>
+  <td><strong>Subscriber</strong></td>
+  <td>Client selecting a topic/filter</td>
+  <td><code>collector</code> reads telemetry</td>
+</tr>
+<tr>
+  <td><strong>Topic</strong></td>
+  <td>Exact hierarchy attached to each published message</td>
+  <td><code>campus/g01/p01/telemetry</code></td>
+</tr>
+<tr>
+  <td><strong>Topic filter</strong></td>
+  <td>Selector used by a subscriber</td>
+  <td><code>campus/g01/+/telemetry</code></td>
+</tr>
+<tr>
+  <td><strong>Payload</strong></td>
+  <td>Bytes associated with a topic; this lab uses JSON</td>
+  <td><code>value</code>, <code>unit</code>, <code>measured_at</code>, etc.</td>
+</tr>
+<tr>
+  <td><strong>QoS 1</strong></td>
+  <td><em>At least once</em> delivery procedure with acknowledgement</td>
+  <td>Duplicate messages can still occur</td>
+</tr>
+<tr>
+  <td><strong>Retain</strong></td>
+  <td>Store the <em>last</em> message on a given topic for future subscribers</td>
+  <td>Late observer sees <code>online</code> status</td>
+</tr>
+<tr>
+  <td><strong>ACL</strong></td>
+  <td>Access control list: who can read/write which topics</td>
+  <td><code>v01</code> cannot publish under <code>p01</code></td>
+</tr>
+</tbody>
+</table>
+<h3>The topic hierarchy</h3>
+<p>The full topic <code>campus/g01/p01/telemetry</code> contains four levels:</p>
+<pre><code class="language-text">campus / g01 / p01 / telemetry
+  site    team   node   data stream
+</code></pre>
+<p>Three filters make different predictions:</p>
+<ul>
+<li><code>campus/g01/p01/telemetry</code> — only this exact node and stream.</li>
+<li><code>campus/g01/+/telemetry</code> — telemetry from <strong>one arbitrary node</strong> (<code>+</code> represents exactly one level).</li>
+<li><code>campus/g01/#</code> — everything under this group (<code>#</code> matches zero or more remaining levels).</li>
+</ul>
+<p><strong>Important:</strong> a broker also enforces authorization. A filter may logically match a topic, yet an ACL can prevent delivery. A publisher must use a concrete topic; <code>+</code> and <code>#</code> are for subscription filters, not publish targets.</p>
+<h3>Why QoS and retain are different</h3>
+<p>With <strong>QoS 0</strong>, delivery is best effort. With <strong>QoS 1</strong>, the MQTT sender expects acknowledgement and retry behavior can lead to duplicates. It does <strong>not</strong> make a physical sensor infallible, establish measurement accuracy or guarantee end-to-end data completeness. <strong>Retain</strong> is an independent flag: it controls whether the broker saves the most recent message for a topic. It is suitable here for last-known <code>online</code> state, and intentionally disabled for the two historical telemetry fixtures.</p>
+<hr />
+<h2>2. Open the correct terminal for your operating system</h2>
+<table>
+<thead>
+<tr>
+  <th>Your laptop</th>
+  <th>Terminal</th>
+  <th>Docker setup</th>
+  <th>Python command (optional)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><strong>Windows 10/11</strong></td>
+  <td><strong>PowerShell</strong> in Windows Terminal or VS Code</td>
+  <td>Docker Desktop, Linux containers/WSL 2 backend</td>
+  <td><code>py -3</code> (or <code>python</code>)</td>
+</tr>
+<tr>
+  <td><strong>macOS</strong> (Intel / Apple Silicon)</td>
+  <td>Terminal.app or VS Code terminal</td>
+  <td>Docker Desktop</td>
+  <td><code>python3</code></td>
+</tr>
+<tr>
+  <td><strong>Linux</strong> (Ubuntu, Debian, etc.)</td>
+  <td>Bash or another shell</td>
+  <td>Docker Engine plus Docker Compose v2 plugin; running daemon</td>
+  <td><code>python3</code></td>
+</tr>
+</tbody>
+</table>
+<p>Docker's official Mosquitto image supports x86-64 and ARM64, including Apple Silicon. You can use a shell integrated into VS Code, as long as it can invoke <code>docker compose</code>.</p>
+<p>Unzip <strong>EPITECH_MQTT_Lab_Corregido.zip</strong>. Use <strong>Open Folder in Terminal</strong> or <code>cd</code> to navigate to the extracted folder containing <code>compose.yaml</code>. On Windows, confirm your current folder with <code>Get-Location</code>; on Linux/macOS, run <code>pwd</code>.</p>
+<p><strong>Preflight</strong> — type these same commands on all three platforms:</p>
+<pre><code class="language-text">docker --version
+docker compose version
+</code></pre>
+<p>If Docker is not running, start Docker Desktop (Windows/macOS), or start the Docker Engine on Linux. All commands in Sections 3–6 are single-line and work in PowerShell, Bash and zsh.</p>
+<p><strong>Why there is no <code>&lt; file.json</code> command:</strong> Bash and zsh support redirecting a file into a program's standard input that way; PowerShell does not. This lab uses <code>mosquitto_pub -f /lab/samples/...</code> instead, which works on all three operating systems because the fixture files are bundled <strong>inside</strong> the Docker image.</p>
+<hr />
+<h2>3. Start the broker</h2>
+<p>From the kit's root folder:</p>
+<pre><code class="language-text">docker compose up --build --wait
+</code></pre>
+<p>Docker downloads the <code>eclipse-mosquitto:2.1.4-alpine</code> image (first launch), builds the classroom configuration and starts the broker. The service runs detached after <code>--wait</code>. Confirm:</p>
+<pre><code class="language-text">docker compose ps
+</code></pre>
+<p><strong>Expected:</strong> the <code>broker</code> service is running/healthy. Note the port mapping:</p>
+<pre><code class="language-text">YOUR LAPTOP: 127.0.0.1:18883  --&gt;  DOCKER CONTAINER: :1883
+</code></pre>
+<p><code>1883</code> is the MQTT listener <strong>inside</strong> the container. <code>18883</code> is the host port used by the local Python verifier. The <code>127.0.0.1</code> binding protects this introductory lab from incoming connections from other computers; an ESP32 on the campus Wi-Fi cannot access this localhost-only service.</p>
+<hr />
+<h2>4. Exercise A — two publishers, one collector</h2>
+<p>Open <strong>two terminals</strong>, both inside the same extracted folder.</p>
+<p><strong>Terminal A: subscribe BEFORE sending</strong></p>
+<pre><code class="language-text">docker compose exec broker mosquitto_sub -h 127.0.0.1 -V 311 -q 1 -u collector -P lab-collector -t 'campus/g01/+/telemetry' -v -C 2
+</code></pre>
+<p>It will appear to be doing nothing. This is expected: it is waiting for new messages. In <strong>Terminal B</strong>, publish one message for each node:</p>
+<pre><code class="language-text">docker compose exec -T broker mosquitto_pub -h 127.0.0.1 -V 311 -q 1 -u p01 -P lab-p01 -t campus/g01/p01/telemetry -f /lab/samples/p01.json
+</code></pre>
+<pre><code class="language-text">docker compose exec -T broker mosquitto_pub -h 127.0.0.1 -V 311 -q 1 -u v01 -P lab-v01 -t campus/g01/v01/telemetry -f /lab/samples/v01.json
+</code></pre>
+<p><strong>Expected:</strong> Terminal A prints exactly two topics followed by their JSON bodies and exits. Identify which part of the output is <strong>routing metadata</strong> (topic) and which part is the <strong>measurement payload</strong> (JSON).</p>
+<p>How to read the command:</p>
+<ul>
+<li><code>docker compose exec broker</code> — execute a CLI inside the already-running broker container.</li>
+<li><code>mosquitto_sub</code> / <code>mosquitto_pub</code> — MQTT subscriber / publisher programs.</li>
+<li><code>-h 127.0.0.1</code> — broker as seen from <em>inside the container</em>.</li>
+<li><code>-V 311</code> — MQTT version 3.1.1.</li>
+<li><code>-q 1</code> — request QoS 1.</li>
+<li><code>-u ... -P ...</code> — username and password used to authenticate; <strong>lab-only values</strong>.</li>
+<li><code>-t ...</code> — topic or topic filter.</li>
+<li><code>-f ...</code> — publish the contents of the specified file.</li>
+<li><code>-v</code> — subscriber prints topics as well as messages.</li>
+<li><code>-C 2</code> — subscriber exits after two received messages.</li>
+</ul>
+<p><strong>Predict and test:</strong> rerun the subscription with <code>-t 'campus/g01/p01/telemetry' -C 1</code>; republish both fixtures in Terminal B. Which message is delivered? What happens if you subscribe <em>after</em> publishing non-retained telemetry?</p>
+<hr />
+<h2>5. Exercise B — retained status and late subscribers</h2>
+<p>Suppose a dashboard opens <strong>after</strong> a device last reported its state. We would like it to display the latest status rather than waiting until the next status publication. Publish <code>v01</code>'s state as <strong>retained</strong>:</p>
+<pre><code class="language-text">docker compose exec -T broker mosquitto_pub -h 127.0.0.1 -V 311 -q 1 -r -u v01 -P lab-v01 -t campus/g01/v01/status -f /lab/samples/v01_status.json
+</code></pre>
+<p>Now subscribe <em>after</em> that publication:</p>
+<pre><code class="language-text">docker compose exec broker mosquitto_sub -h 127.0.0.1 -V 311 -q 1 -u observer -P lab-observer -t 'campus/g01/+/status' -v -C 1
+</code></pre>
+<p><strong>Expected:</strong> <code>v01</code>'s last state arrives immediately. The <code>-r</code> switch is the retained flag. Your earlier telemetry messages will <strong>not</strong> appear automatically because they were non-retained and no message history is stored by this lab.</p>
+<p><strong>Questions:</strong> does retained state mean the device is online <em>right now</em>? What extra mechanism (e.g. expiry, heartbeats, Last Will) would help assess freshness? What could go wrong if an <code>online</code> message remained retained after an unexpected disconnect?</p>
+<hr />
+<h2>6. Exercise C — prove that the broker enforces access control</h2>
+<p><code>v01</code> owns <code>campus/g01/v01/...</code>; it cannot impersonate <code>p01</code> by publishing to <code>campus/g01/p01/...</code>. Try:</p>
+<pre><code class="language-text">docker compose exec -T broker mosquitto_pub -h 127.0.0.1 -V 5 -q 1 -d -u v01 -P lab-v01 -t campus/g01/p01/telemetry -m denied
+</code></pre>
+<p><strong>Expected:</strong> a rejected publish, MQTT 5 <code>PUBACK</code> reason <code>0x87 / 135</code>, <strong>Not authorized</strong>. An error/exit status is a successful observation for this particular test. MQTT 5 is used here because it exposes explicit publish acknowledgement reason codes; the normal reading exercise uses MQTT 3.1.1.</p>
+<p>The ACL is checked using the authenticated <strong>username and requested topic</strong>. This laboratory configuration does not inspect arbitrary JSON content. A producer with write permission to <code>v01</code> could submit a misleading JSON body containing <code>&quot;node_id&quot;:&quot;p01&quot;</code> unless <strong>your application code</strong> validates the consistency of topic, username and payload.</p>
+<p><strong>Question:</strong> should a gateway trust just the topic name, just the JSON field <code>node_id</code>, or an authenticated identity <em>plus</em> a schema validation policy? Explain.</p>
+<hr />
+<h2>7. Automated test (recommended before class / team demo)</h2>
+<p>To use the Python verifier, first install Python 3.10 or later. Do <strong>not</strong> change Windows PowerShell execution policies just to activate a virtual environment. You can call its Python interpreter directly:</p>
+<p><strong>Windows PowerShell</strong>:</p>
+<pre><code class="language-powershell">py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe verify.py
+</code></pre>
+<p><strong>macOS / Linux</strong>:</p>
+<pre><code class="language-sh">python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python verify.py
+</code></pre>
+<p><strong>Expected:</strong> a series of <code>PASS</code> lines verifying routes, allowed/forbidden topics, no anonymous login, late retained subscriptions, and restrictions on the collector. Keep a screenshot or a short copy of the output in your report. If the verifier reports a timeout, ensure the broker is healthy (<code>docker compose ps</code>) and that your port is not blocked or changed.</p>
+<hr />
+<h2>8. Extension — generate an actual synthetic time series</h2>
+<p>The fixed JSON fixtures were written beforehand; their <code>measured_at</code> timestamps are historical. <strong>Do not compute network latency using their timestamps.</strong> Instead, create timestamped MQTT publications using the virtual publisher in this kit.</p>
+<p><strong>Terminal A:</strong> read 10 <code>v01</code> telemetry events:</p>
+<pre><code class="language-text">docker compose exec broker mosquitto_sub -h 127.0.0.1 -V 311 -q 1 -u collector -P lab-collector -t 'campus/g01/v01/telemetry' -v -C 10
+</code></pre>
+<p><strong>Terminal B — Windows PowerShell:</strong></p>
+<pre><code class="language-powershell">.\.venv\Scripts\python.exe extensions/virtual_stream.py --count 10 --interval 1
+</code></pre>
+<p><strong>Terminal B — Linux or macOS:</strong></p>
+<pre><code class="language-sh">.venv/bin/python extensions/virtual_stream.py --count 10 --interval 1
+</code></pre>
+<p>Every publication has a UTC timestamp, an increasing sequence number and a unique <code>boot_id</code>. The numeric values are mathematically synthesized and include small pseudo-random variability. No calibration has occurred. To explore missing sequence IDs, change <code>--count 10</code> to <code>--count 12</code> and add <code>--drop-every 4</code>; expect <strong>9</strong> received publications. <strong>Interpretation:</strong> those gaps are intentionally suppressed publications, not demonstrated Wi-Fi packet loss. Re-run the collector with <code>-C 9</code> to match this test.</p>
+<p>A useful event identifier is <code>(node_id, boot_id, seq)</code>. With QoS 1, use this identifier in downstream processing to avoid storing duplicates as separate measurements.</p>
+<hr />
+<h2>9. Your pre-class deliverable: a short Markdown field note</h2>
+<p>Create a file called <strong><code>mqtt-first-observations.md</code></strong> and include:</p>
+<ol>
+<li>A four-box diagram showing producer(s), broker, collector/observer, and topic labels.</li>
+<li>A table with at least four MQTT messages: publisher identity, topic, payload field <code>source</code>, QoS, retained yes/no, and whether the collector receives it.</li>
+<li>Screenshots or copied terminal output for Exercise A (two readings), B (late retained status), and C (unauthorized publish).</li>
+<li>A 100–150 word explanation of the differences between a <strong>topic filter</strong>, <strong>QoS 1</strong>, <strong>retained status</strong>, and <strong>authorization</strong>.</li>
+<li>A proposed real-ESP32 JSON sample with meaningful unit, UTC timestamp, <code>boot_id</code>, <code>seq</code>, and measurement provenance. State how you would verify its values against a reference instrument.</li>
+</ol>
+<p><strong>Self-check questions:</strong></p>
+<ul>
+<li>If no subscriber is connected when a non-retained telemetry message is published, can a new subscriber retrieve it by subscribing later?</li>
+<li>Does QoS 1 mean &quot;exactly once&quot; or &quot;at least once&quot;?</li>
+<li>Why can <code>collector</code> read telemetry from two nodes using a single subscription?</li>
+<li>Why can an observer use <code>campus/g01/#</code> yet remain unable to publish?</li>
+<li>What information is <strong>not</strong> guaranteed by a valid MQTT message (sensor calibration, physical provenance, freshness)?</li>
+</ul>
+<hr />
+<h2>10. Reset, clean up, and what comes next</h2>
+<p>Reset the in-memory retained state (the broker restarts with a clean memory):</p>
+<pre><code class="language-text">docker compose restart broker
+</code></pre>
+<p>Stop the lab completely:</p>
+<pre><code class="language-text">docker compose down
+</code></pre>
+<p><strong>Next module step:</strong> replace synthetic <code>p01</code> with a physically measured ESP32 telemetry stream and retain the same topic contract, add real firmware <code>boot_id</code>/<code>seq</code>, compare observed data with an independent reference, and route it through a gateway to InfluxDB and a dashboard. A real device on Wi-Fi requires a broker reachable on the network, unique credentials and suitable transport security. The present <code>127.0.0.1</code> configuration is intentionally <strong>not</strong> that shared network deployment.</p>
+<p><strong>References:</strong> <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html">OASIS MQTT 3.1.1</a>, <a href="https://mosquitto.org/documentation/">Mosquitto docs</a>, <a href="https://docs.docker.com/compose/">Docker Compose</a>.</p>
+</main></body></html>

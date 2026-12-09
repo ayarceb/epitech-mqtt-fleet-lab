@@ -1,0 +1,11 @@
+services:
+  broker:
+    build: .
+    ports:
+      - '127.0.0.1:18883:1883'
+    healthcheck:
+      # -E exits successfully after the broker acknowledges the subscription.
+      test: [CMD, mosquitto_sub, -h, 127.0.0.1, -u, collector, -P, lab-collector, -t, 'campus/g01/+/telemetry', -E, -W, '2']
+      interval: 2s
+      timeout: 3s
+      retries: 5

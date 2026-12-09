@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EPITECH · MQTT · Guía docente</title><style>
+:root { color-scheme: light; --ink:#1b222a; --muted:#50616e; --rule:#d8e0e6; --accent:#17384b; --paper:#ffffff; --soft:#f4f7f8; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { font-family: "Segoe UI", Arial, -apple-system, BlinkMacSystemFont, sans-serif; background:var(--paper); color:var(--ink); margin:0; line-height:1.55; font-size:15px; }
+main { max-width:860px; padding: 45px 54px 70px; margin:0 auto; }
+h1,h2,h3 { letter-spacing:-.02em; line-height:1.2; }
+h1 { font-size: 30px; margin-top: 0; color:var(--accent); border-bottom:3px solid var(--accent); padding-bottom: 15px; }
+h2 { font-size:22px; color:var(--accent); margin:36px 0 15px; border-bottom:1px solid var(--rule); padding-bottom:7px; }
+h3 { font-size:18px; margin:24px 0 10px; }
+p,ul,ol { margin: 11px 0; }
+a { color:#15567c; }
+blockquote { padding: 14px 18px; margin: 18px 0; background:#edf2f5; border-left:4px solid var(--accent); }
+blockquote p { margin:0; }
+pre { overflow-x:auto; background:#f3f6f7; border:1px solid var(--rule); border-radius:5px; padding:14px; font-size:12px; line-height:1.35; }
+code { font-family: Consolas, "SFMono-Regular", Menlo, "Liberation Mono", monospace; background:#f3f6f7; padding:2px 4px; font-size:.91em; }
+pre code { background:none; padding:0; font-size:inherit; }
+table { border-collapse:collapse; width:100%; margin:14px 0 22px; font-size:13px; }
+th { background:#e9eef1; color:#1e3442; text-align:left; font-weight:700; }
+th,td { border-bottom:1px solid var(--rule); padding:9px 10px; vertical-align:top; }
+tr:nth-child(even) td { background:#fafcfc; }
+hr { border:0; border-top:1px solid var(--rule); margin:35px 0; }
+li { padding-left:2px; margin-top:6px; }
+.page-tag { text-transform: uppercase; letter-spacing:.12em; font-size:11px; font-weight:700; padding-bottom:5px; color:#596b76; }
+@media (max-width:650px) {main {padding:24px 18px;} table {display:block; overflow-x:auto;} h1{font-size:27px;} }
+@media print {body{font-size:10.3pt;} main{max-width:none;padding:0;} pre{white-space:pre-wrap;overflow-wrap:anywhere;page-break-inside:avoid;font-size:8pt;} table{font-size:8.5pt;page-break-inside:avoid;} h2{break-after:avoid;} h1{font-size:21pt;} h2{font-size:15pt;} a{color:inherit;text-decoration:underline;} @page{size:A4;margin:16mm 18mm;} }
+</style></head><body><main><div class="page-tag">EPITECH  ·  GUÍA DEL DOCENTE</div><h1>EPITECH · Análisis docente del laboratorio MQTT recibido</h1>
+<h2>Diagnóstico del archivo original</h2>
+<p>El ZIP <code>mosquitto-fleet-lab.zip</code> incluía <code>README.md</code>, <code>compose.yaml</code>, <code>Dockerfile</code>, <code>requirements.txt</code> y <code>verify.py</code>; contenía además un <code>broker.zip</code> anidado con esencialmente los mismos archivos. Las carpetas <code>broker/</code> y <code>samples/</code> estaban <strong>vacías</strong>. Esto impedía construir y ejecutar el laboratorio tal como estaba documentado: faltaban <code>broker/mosquitto.conf</code>, <code>broker/acl</code>, <code>broker/users.lab</code> y <code>samples/p01.json</code>, <code>samples/v01.json</code>.</p>
+<p>El archivo <strong>no se distribuye a estudiantes en su estado original</strong>. La presente versión <strong>reconstruye</strong> esos ficheros, sin pretender recuperar los originales. Se han preservado la arquitectura propuesta, el protocolo de evaluación en <code>verify.py</code> y el uso de Mosquitto 2.1.4. La ejecución integral Docker+Mosquitto debe validarse una vez en el ordenador del instructor antes de distribuirlo: en el entorno de revisión no había ejecutable Docker disponible.</p>
+<p>Otra incompatibilidad afecta especialmente a Windows PowerShell: el README original usaba <code>mosquitto_pub -s &lt; samples/p01.json</code>; el operador de entrada <code>&lt;</code> no está implementado en PowerShell. En esta versión los JSON se empaquetan dentro de la imagen, y la publicación utiliza <code>-f /lab/samples/p01.json</code>, válido en Linux, macOS y Windows PowerShell. La verificación Python se ejecuta invocando directamente el intérprete del entorno virtual, sin cambiar ExecutionPolicy.</p>
+<p>El healthcheck original usa <code>mosquitto_sub -E</code>, que sale al obtener la confirmación de suscripción; no necesita esperar un mensaje. Se conserva ese mecanismo con ajustes menores en los reintentos.</p>
+<h2>Qué es exactamente este recurso</h2>
+<p>Es un <strong>laboratorio local de mensajería MQTT basado en publicación/suscripción</strong>. Su objetivo pedagógico es separar cuatro capas: transporte, direccionamiento, autorización y significado de las mediciones. Incluye dos identidades de publicador (<code>p01</code>, <code>v01</code>), un receptor de telemetría (<code>collector</code>) y un lector ampliado (<code>observer</code>). El broker Eclipse Mosquitto se ejecuta en Docker. Los dos registros inicialmente transmitidos son <strong>sintéticos</strong>, incluso el de <code>p01</code> que representa conceptualmente un sensor físico ESP32.</p>
+<p>Este recurso <strong>no enseña aún calibración, adquisición física, redes Wi-Fi, persistencia histórica ni InfluxDB</strong>. Es una unidad previa para que el alumnado entienda el contrato MQTT antes de integrar el hardware que está construyendo.</p>
+<h2>Qué demuestra cada componente</h2>
+<table>
+<thead>
+<tr>
+  <th>Componente</th>
+  <th>Evidencia observable</th>
+  <th>Concepto que se evalúa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>compose.yaml</code></td>
+  <td>Servicio <code>broker</code>, puerto <code>127.0.0.1:18883 -&gt; 1883</code> y salud</td>
+  <td>Despliegue reproducible y aislamiento local</td>
+</tr>
+<tr>
+  <td><code>Dockerfile</code></td>
+  <td>Instala Mosquitto y prepara usuarios/ACL</td>
+  <td>Broker vs aplicaciones cliente</td>
+</tr>
+<tr>
+  <td><code>broker/mosquitto.conf</code></td>
+  <td>Escucha en 1883, prohíbe anónimos, desactiva persistencia</td>
+  <td>Parámetros de servicio y seguridad mínima</td>
+</tr>
+<tr>
+  <td><code>broker/users.lab</code></td>
+  <td>Cuatro cuentas con contraseñas de demostración</td>
+  <td>Identidad autenticada</td>
+</tr>
+<tr>
+  <td><code>broker/acl</code></td>
+  <td>P01 y v01 publican solo a su propia rama; collector lee telemetría; observer lee todo el grupo</td>
+  <td>Autorización por tema y privilegio mínimo</td>
+</tr>
+<tr>
+  <td><code>samples/*.json</code></td>
+  <td>Mensajes fijos y declaradamente sintéticos</td>
+  <td>Contrato de datos y trazabilidad</td>
+</tr>
+<tr>
+  <td><code>verify.py</code></td>
+  <td>Batería de pruebas automatizadas</td>
+  <td>Evidencia verificable de routing, ACL, retain</td>
+</tr>
+<tr>
+  <td><code>extensions/virtual_stream.py</code></td>
+  <td>Emisión seriada con timestamps UTC y <code>seq</code></td>
+  <td>Inicio de control de calidad temporal</td>
+</tr>
+</tbody>
+</table>
+<h3>El contrato de datos</h3>
+<pre><code class="language-json">{
+  &quot;schema_version&quot;: 1,
+  &quot;node_id&quot;: &quot;p01&quot;,
+  &quot;boot_id&quot;: &quot;fixture-p01-001&quot;,
+  &quot;seq&quot;: 1,
+  &quot;measured_at&quot;: &quot;2026-12-02T09:00:00Z&quot;,
+  &quot;variable&quot;: &quot;temperature&quot;,
+  &quot;value&quot;: 23.4,
+  &quot;unit&quot;: &quot;degC&quot;,
+  &quot;quality&quot;: &quot;synthetic&quot;,
+  &quot;source&quot;: &quot;synthetic&quot;
+}
+</code></pre>
+<p><code>node_id</code> + <code>boot_id</code> + <code>seq</code> sirve como identificador de eventos para detección de duplicados; <code>measured_at</code> identifica tiempo de medición; <code>source</code> obliga a declarar procedencia (simulada/real). En esta maqueta, <code>quality</code> no contiene indicadores reales de incertidumbre ni calibración. El broker solo controla el topic y la identidad, <strong>no valida ese JSON</strong>; una aplicación aguas abajo debe establecer consistencia entre usuario autenticado, topic y payload.</p>
+<h3>Modelo conceptual que debe quedar claro</h3>
+<ul>
+<li>Un <strong>topic</strong> designa el destino lógico de un mensaje publicado: <code>campus/g01/p01/telemetry</code>.</li>
+<li>Un <strong>topic filter</strong> selecciona mensajes: <code>campus/g01/+/telemetry</code> (<code>+</code> = un nivel), <code>campus/g01/#</code> (<code>#</code> = niveles restantes).</li>
+<li><strong>QoS 1</strong> describe entrega <em>al menos una vez</em> entre participantes MQTT, con posibilidad de duplicados; no define exactitud del sensor ni integridad científica de la serie.</li>
+<li><strong>Retained</strong> almacena el último estado por topic, no una historia temporal. Un <code>online</code> retained puede quedar obsoleto; en una aplicación real se requieren mecanismos de frescura/Last Will/heartbeat.</li>
+<li><strong>ACL</strong> limita las operaciones de cada identidad. Tener un nombre de usuario MQTT no convierte automáticamente en verdadero el contenido del payload.</li>
+</ul>
+<h2>Compatibilidad por sistema operativo</h2>
+<p><strong>Ruta recomendada:</strong> el mismo Docker Compose y los mismos comandos <code>mosquitto_pub</code>/<code>mosquitto_sub</code> para todas las plataformas. Evitar tres implementaciones distintas del laboratorio.</p>
+<table>
+<thead>
+<tr>
+  <th>Sistema</th>
+  <th>Software</th>
+  <th>Particularidad de operación</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Windows</td>
+  <td>Docker Desktop (backend Linux/WSL2), PowerShell; Python opcional</td>
+  <td>No utilizar <code>&lt;</code>; no requerir activar <code>.venv</code>; ejecutar <code>py -3 -m venv .venv</code> y <code>./.venv/Scripts/python.exe</code> con ruta de Windows</td>
+</tr>
+<tr>
+  <td>macOS Intel/Apple Silicon</td>
+  <td>Docker Desktop, Terminal/zsh; Python opcional</td>
+  <td>Imagen oficial multi-arquitectura; <code>python3 -m venv .venv</code></td>
+</tr>
+<tr>
+  <td>Linux</td>
+  <td>Docker Engine + Compose plugin, shell; Python opcional</td>
+  <td>Servicio Docker activo y permisos de ejecución; puede requerir <code>python3-venv</code></td>
+</tr>
+</tbody>
+</table>
+<p>Los alumnos no necesitan instalar Mosquitto nativo, configurar archivos de servicio ni abrir puertos del campus. El Docker incluye broker y utilidades CLI. El archivo README original contenía una vía nativa opcional; se privilegia el método uniforme.</p>
+<p><strong>Limitación decisiva de la topología:</strong> el puerto solo se publica en <code>127.0.0.1</code>. Un ESP32 externo no puede conectar a ese broker aunque ambos estén en la misma red Wi-Fi; cambiar ese diseño requerirá otra actividad con una red controlada, IP accesible, firewall, credenciales únicas y TLS. No se debe cambiar la interfaz de escucha ni poner credenciales compartidas en un broker accesible a Internet por comodidad.</p>
+<h2>Propuesta de clase: 55 minutos, con lectura preparatoria</h2>
+<p><strong>Lectura previa (15–20 min):</strong> entregar <code>STUDENT_TUTORIAL_EN.html</code> o <code>STUDENT_TUTORIAL_EN.md</code>. Solicitar que anticipen los resultados de <code>+/telemetry</code> y <code>+/status</code> y expliquen por qué el publisher no necesita conocer al collector.</p>
+<p><strong>Minutos 0–10:</strong> mostrar una sola figura con los cuatro roles. Preguntar: «¿Qué sucede cuando p01 publica antes de que collector esté suscrito? ¿Qué cambiaría con retained?». No ejecutar todavía: recoger predicciones.</p>
+<p><strong>Minutos 10–25:</strong> en parejas, abrir 2 terminales, iniciar broker, suscribirse con el collector y emitir los JSON. Cambiar filtro exacto/<code>+</code>; observar qué mensajes pasan.</p>
+<p><strong>Minutos 25–35:</strong> publicar <code>status</code> con <code>-r</code>, suscribirse tarde con observer. Analizar vigencia del estado y por qué las muestras antiguas de telemetría no aparecen.</p>
+<p><strong>Minutos 35–45:</strong> intentar publicación cruzada <code>v01 -&gt; p01</code> y explicar PUBACK <code>Not authorized</code>. Relacionar con autenticación y seguridad del futuro despliegue.</p>
+<p><strong>Minutos 45–55:</strong> formular un payload real para su ESP32 (variable, unidad, origen, timestamp, secuencia). Pedir que identifiquen qué controles aportará el gateway y cómo distinguirán paquetes perdidos, duplicados y muestras nunca producidas.</p>
+<p><strong>Extensión de 15–20 min:</strong> ejecutar <code>virtual_stream.py</code>; agregar <code>--drop-every 4</code> y estudiar vacíos de secuencia. Precisar que en este caso se inhibe <em>la publicación</em> de ciertos eventos para generar gaps: el experimento no mide pérdida de paquetes de Wi-Fi.</p>
+<h2>Evaluación propuesta del pre-lab</h2>
+<p>Evaluación formativa (no técnica de hardware): 20 % comprensión del esquema de roles y temas; 20 % comandos reproducibles; 20 % distinción <code>+/telemetry</code> frente a <code>+/status</code>; 20 % interpretación de retain/QoS; 20 % explicación de ACL, procedencia y límites de la prueba. Evidencias: un <code>mqtt-first-observations.md</code> por equipo con salidas y respuestas breves.</p>
+<p>Para facilitar la corrección, buscar específicamente tres resultados: dos lecturas para el collector, recepción inmediata de status retained después de suscribirse, y rechazo de publicación en topic ajeno. Las respuestas a las preguntas valen más que repetir comandos sin interpretar resultados.</p>
+<h2>Relación con el módulo Cloud IoT</h2>
+<p>Esta práctica anticipa el circuito: <code>ESP32 físico -&gt; broker MQTT -&gt; gateway -&gt; almacenamiento temporal (InfluxDB) -&gt; dashboard</code>. En la práctica previa, solo se ejercitan las dos capas iniciales <em>como roles lógicos</em> mediante mensajes simulados. A continuación los estudiantes podrán conectar su ESP32, mantener la convención de topics, registrar <code>boot_id</code>, <code>seq</code>, unidades y tiempo UTC, evaluar cadencia/jitter/gaps, y comparar con una referencia de medición para comenzar la calibración.</p>
+<p><strong>Docencia crítica:</strong> un gráfico sobre <code>samples/p01.json</code> no representa un experimento de calibración del ESP32. No dar a esas lecturas tratamiento de mediciones. En esta versión <code>p01</code> y <code>v01</code> son <em>fixtures</em> educativos; la publicación serial por Python sigue siendo sintética.</p>
+<h2>Checklist del instructor antes de enviar</h2>
+<ol>
+<li>Extraer el ZIP corregido, abrir la carpeta con <code>compose.yaml</code> y ejecutar <code>docker compose up --build --wait</code>.</li>
+<li>Comprobar <code>docker compose ps</code>, suscripción y publicación en dos terminales.</li>
+<li>Ejecutar <code>verify.py</code> con entorno virtual y comprobar todas las líneas <code>PASS</code>.</li>
+<li>Probar en Windows PowerShell al menos un comando completo sin redirección <code>&lt;</code>.</li>
+<li>Confirmar que no existe otro proceso escuchando en el puerto host 18883.</li>
+<li>Distribuir la guía de estudiantes y <strong>el kit corregido</strong>, no el ZIP original.</li>
+<li>Conservar capturas del resultado esperado para resolver incidencias de instalación.</li>
+<li>Recordar al alumnado que la conexión posterior de ESP32 real exige otra topología de red y credenciales seguras.</li>
+</ol>
+<h2>Referencias oficiales</h2>
+<ul>
+<li>OASIS: <a href="https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html">https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html</a></li>
+<li>Mosquitto documentación y comandos: <a href="https://mosquitto.org/documentation/">https://mosquitto.org/documentation/</a></li>
+<li>Configuración de ACL: <a href="https://mosquitto.org/man/mosquitto-conf-5.html">https://mosquitto.org/man/mosquitto-conf-5.html</a></li>
+<li>Docker Compose: <a href="https://docs.docker.com/compose/">https://docs.docker.com/compose/</a></li>
+<li>PowerShell redirection: <a href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_redirection">https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_redirection</a></li>
+</ul>
+</main></body></html>
