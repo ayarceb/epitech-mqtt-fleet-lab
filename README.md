@@ -14,6 +14,10 @@ docker compose ps
 
 The broker is accessible on **host 127.0.0.1:18883** and **container 127.0.0.1:1883**. The host binding is intentional: an ESP32 on the Wi-Fi network **cannot connect to this lab as configured**. Credentials are disposable and communication is plaintext MQTT limited to the local computer. Do not expose port 18883 publicly or reuse these credentials.
 
+## Classroom slides
+
+[Download the PowerPoint: MQTT on Ubuntu WSL](docs/LUWA_MQTT_on_Ubuntu_WSL.pptx) (13 slides, in English). It walks through the Mosquitto practice and shows how to generate a synthetic stream from an ESP32 recording. When using this repository, start in its root directory (the one containing `compose.yaml`) rather than the example ZIP path shown on slide 5.
+
 ## Manual MQTT experiment (works unchanged on Windows PowerShell, macOS Terminal, Linux shell)
 
 **Terminal A:** subscribe before publishing. This waits for two telemetry messages then exits:
